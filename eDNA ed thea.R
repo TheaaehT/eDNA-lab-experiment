@@ -29,7 +29,7 @@ getwd()
 #get the copy numbers per ct value --> from the dilution series 
 
 ##1.1) get data------------------
-dilution <- read_excel("eDNAlabexperiment/City Invaders Lab Detection Dataset.xlsx", 
+dilution <- read_excel("eDNA data/City Invaders Lab Detection Dataset.xlsx", 
                        sheet = "Dilution series")
 names(dilution)
 str(dilution)
@@ -65,7 +65,7 @@ intercept <- coef(standard_curve)[1]
 
 #2) density ------------------
 ##2.1) import data------------------
-data_raw <- read_excel("eDNAlabexperiment/City Invaders Lab Detection Dataset.xlsx", sheet = "eDNA screening_Density Exp")
+data_raw <- read_excel("eDNA data/City Invaders Lab Detection Dataset.xlsx", sheet = "eDNA screening_Density Exp")
 data_raw
 
 ##2.2)  cleanup ------
@@ -378,7 +378,7 @@ ggplot(model_data,
 
 ##3.1) get data---------------------------
 
-data2_raw <- read_excel("eDNAlabexperiment/City Invaders Lab Detection Dataset.xlsx", sheet = "eDNA screening_Time Series Exp")
+data2_raw <- read_excel("eDNA data/City Invaders Lab Detection Dataset.xlsx", sheet = "eDNA screening_Time Series Exp")
 data2_raw
 
 ##3.2) clean up -----------------
@@ -835,3 +835,5 @@ pca_scores <- as.data.frame(pca$ind$coord) %>%
   )
 
 
+#4) Full model output ---------------
+# create one overview plot 
