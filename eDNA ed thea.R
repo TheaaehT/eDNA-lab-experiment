@@ -29,7 +29,7 @@ getwd()
 #get the copy numbers per ct value --> from the dilution series 
 
 ##1.1) get data------------------
-dilution <- read_excel("eDNAlabexperiment/City Invaders Lab Detection Dataset.xlsx", 
+dilution <- read_excel("eDNA data/City Invaders Lab Detection Dataset.xlsx", 
                        sheet = "Dilution series")
 names(dilution)
 str(dilution)
