@@ -748,6 +748,8 @@ model_data2 <- Sample_means2 %>%
 
 model_data2<- model_data2[model_data2$Sample != "CLE 072", ]
 
+model_data2$dead.lv<- model_data2$nbr.lv - model_data2$nbr.live.lv
+
 # Fit candidate models
 M1.2 <- lm(Copy_number~ nbr.live.lv, data = model_data2)
 
@@ -764,6 +766,8 @@ M5.2 <- lm(Copy_number ~ nbr.live.lv + `Filtered volume`,
          data = model_data2)
 
 M6.2 <- lm(Copy_number~Treatment_numeric , data= model_data2)
+
+M7.2 <- lm(Copy_number~dead.lv, data=model_data2)
 # Compare models
 model_comparison2 <- tibble(
   Model = c("M1: Abundance",
@@ -771,16 +775,18 @@ model_comparison2 <- tibble(
             "M3: Abundance + Biomass",
             "M4: Full model",
             "M5: Abundance + Volume", 
-            "M6: Time"),
-  AIC = c(AIC(M1.2), AIC(M2.2), AIC(M3.2), AIC(M4.2), AIC(M5.2), AIC(M6.2)),
-  BIC = c(BIC(M1.2), BIC(M2.2), BIC(M3.2), BIC(M4.2), BIC(M5.2), BIC(M6.2)),
+            "M6: Time", 
+            "M7:Dead larvae"),
+  AIC = c(AIC(M1.2), AIC(M2.2), AIC(M3.2), AIC(M4.2), AIC(M5.2), AIC(M6.2), AIC(M7.2)),
+  BIC = c(BIC(M1.2), BIC(M2.2), BIC(M3.2), BIC(M4.2), BIC(M5.2), BIC(M6.2), BIC(M7.2)),
   R_squared = c(
     summary(M1.2)$r.squared,
     summary(M2.2)$r.squared,
     summary(M3.2)$r.squared,
     summary(M4.2)$r.squared,
     summary(M5.2)$r.squared, 
-    summary(M6.2)$r.squared
+    summary(M6.2)$r.squared, 
+    summary(M7.2)$r.squared
   ),
   Adjusted_R2 = c(
     summary(M1.2)$adj.r.squared,
@@ -788,7 +794,8 @@ model_comparison2 <- tibble(
     summary(M3.2)$adj.r.squared,
     summary(M4.2)$adj.r.squared,
     summary(M5.2)$adj.r.squared, 
-    summary(M6.2)$adj.r.squared
+    summary(M6.2)$adj.r.squared, 
+    summary(M7.2)$adj.r.squared
   )
 ) %>%
   arrange(AIC)
@@ -837,3 +844,152 @@ pca_scores <- as.data.frame(pca$ind$coord) %>%
 
 #4) Full model output ---------------
 # create one overview plot 
+
+## 4.1) copy paste models from before ---------
+
+
+M1.2 <- lm(Copy_number~ nbr.live.lv, data = model_data2)
+
+M2.2 <- lm(Copy_number ~ larvae_mg, data = model_data2)
+
+M6.2 <- lm(Copy_number~Treatment_numeric , data= model_data2)
+
+M7.2 <- lm(Copy_number~ dead.lv, data= model_data2)
+
+
+
+#these seem to be the best models 
+
+## 4.2) create a dataframe with the results ----------------
+#create a list of all the models
+models <- list(  "Abundance (No larvae)" = M1.2,
+  "Dry weight of the larvae" = M2.2,
+  "Time spend in the water" = M6.2,
+  "Dead larvae" = M7.2)
+
+#create a dataframe for the plot 
+effect_results <- data.frame(Model = names(models), R2 = sapply(models, function(x) summary(x)$r.squared)
+) %>%
+  mutate( Effect_size = R2 / (1 - R2),Effect = case_when(
+      Effect_size < 0.02 ~ "Negligible",
+      Effect_size < 0.15 ~ "Small",
+      Effect_size < 0.35 ~ "Medium",
+      TRUE ~ "Large"))
+
+print(effect_results)
+
+## 4.3) plot ---------------------------
+p1_model<- ggplot(effect_results,aes(x = Effect_size,y = reorder(Model, Effect_size),
+           fill = Effect)) +
+  
+  geom_col(width = 0.65) +
+  
+  geom_text(aes(label = round(Effect_size, 3)),
+    hjust = -0.2, size = 4) +
+  
+  scale_fill_manual(
+    values = c("Negligible" = "#BDBDBD","Small" = "#91B9B0","Medium" = "#397D78",
+      "Large" = "#D17A45" )) +
+  
+  geom_vline(
+    xintercept = c(0.02, 0.15, 0.35),
+    linetype = "dashed",
+    color = "grey50"
+  ) +
+  
+  labs(
+    title = "Effect size comparison  - Time series",
+    x = "Cohen's f²",
+    y = NULL,
+    fill = "Effect size"
+  ) +
+  
+  theme_classic(base_size = 13) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom"
+  )
+p1_model
+
+
+## 4.4) density model ---------
+
+
+M1 <- lm(Copy_number~ nbr.live.lv, data = model_data)
+
+
+M2 <- lm(Copy_number ~ larvae_mg, data = model_data)
+
+M6 <- lm(Copy_number~dead.lv , data= model_data)
+
+M5 <- lm(Copy_number ~ `Filtered volume`,data = model_data)
+
+
+
+#these seem to be the best models 
+
+## 4.5) create a dataframe with the results ----------------
+#create a list of all the models
+models <- list(  "Abundance (No larvae)" = M1,
+                 "Dry weight of the larvae" = M2,
+                 "Number of dead larvae" = M6,
+                 "Filtered Volume" = M5)
+
+#create a dataframe for the plot 
+effect_results <- data.frame(Model = names(models), R2 = sapply(models, function(x) summary(x)$r.squared)
+) %>%
+  mutate( Effect_size = R2 / (1 - R2),Effect = case_when(
+    Effect_size < 0.02 ~ "Negligible",
+    Effect_size < 0.15 ~ "Small",
+    Effect_size < 0.35 ~ "Medium",
+    TRUE ~ "Large"))
+
+print(effect_results)
+
+## 4.6) plot ---------------------------
+p2_model<- ggplot(effect_results,aes(x = Effect_size,y = reorder(Model, Effect_size),
+                                     fill = Effect)) +
+  
+  geom_col(width = 0.65) +
+  
+  geom_text(aes(label = round(Effect_size, 3)),
+            hjust = -0.2, size = 4) +
+  
+  scale_fill_manual(
+    values = c("Negligible" = "#BDBDBD","Small" = "#91B9B0","Medium" = "#397D78",
+               "Large" = "#D17A45" )) +
+  
+  geom_vline(
+    xintercept = c(0.02, 0.15, 0.35),
+    linetype = "dashed",
+    color = "grey50"
+  ) +
+  
+  labs(
+    title = "Effect size comparison  - Density",
+    x = "Cohen's f²",
+    y = NULL,
+    fill = "Effect size"
+  ) +
+  
+  theme_classic(base_size = 13) +
+  
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom"
+  )
+p2_model
+
+
+##4.7) combine plot -----------------
+
+Combined_plot3 <-  p2_model+ p1_model
+#png("output/effectsize.png", res=600, units="in", width=16, height=8)
+Combined_plot3
+dev.off()
+#this is super cool 
+#if the larvae stay just in the water for a short time and some die eventually
+#those shed more DNA
+#but if it gets longer, these effects become less important 
+#because DNA gets degraded anyway
