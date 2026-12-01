@@ -165,7 +165,7 @@ treatment <- sample %>% filter(!is.na(Sample_detection)) %>%
   )
 
 p2_density<- ggplot(treatment,aes(x = Treatment, y = Percentage, fill = Sample_detection)) +
-  geom_bar(stat = "identity", width = 0.53) +
+  geom_bar(stat = "identity", width = 0.53, position= position_stack(reverse=T)) +
    scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20), expand = c(0, 0)) +
   scale_fill_manual(values = c("Detection" = "#5B189A","Non-detection" = "#E6D5F0")) +
   
@@ -195,7 +195,7 @@ LOD_detection <- Sample_LOD %>%filter(!is.na(Sample_LOD)) %>%
 p3_density<- ggplot(LOD_detection,
                    aes(x = Treatment, y = Percentage, fill = Sample_LOD)) +
   geom_col(width = 0.53) +scale_y_continuous(breaks = seq(0, 100, 20),expand = c(0, 0)) +
-  scale_fill_manual(values = c( "Above LOD" = "#5B189A","Below LOD" = "#E6D5F0")) +
+  scale_fill_manual(values = c( "Above LOD" = "#E6D5F0","Below LOD" = "#5B189A")) +
   labs(
     x = "Density",
     y = "Samples (%)",
@@ -551,8 +551,8 @@ p3_time <- ggplot(LOD_detection2,
   ) +
   scale_fill_manual(
     values = c(
-      "Above LOD" = "#5B189A",
-      "Below LOD" = "#E6D5F0"
+      "Above LOD" = "#E6D5F0",
+      "Below LOD" = "#5B189A"
     )
   ) +
   labs(
