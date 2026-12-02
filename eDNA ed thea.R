@@ -7,7 +7,8 @@
 #first draft by Mourine Yegon
 
 
-#WORK IN PROGRESS :) 
+#Work in progress :))
+
 
 #0) setup -------------
 ##0.1)load packages ------------
