@@ -1,11 +1,10 @@
 #eDNA lab experiment 
 #Aedes albopictus
 #December 2026 
+#CITY INVADERS
+#eDNA lab dataset
 #Thea Schwingshackl 
 #first draft by Mourine Yegon
-
-
-
 
 
 #0) setup -------------
@@ -119,8 +118,7 @@ means$Treatment <- factor(
 
 ##2.4) plot-------------------
 
-data$Treatment <- factor(data$Treatment,
-                                   levels = c("D", "D1", "D3",
+data$Treatment <- factor(data$Treatment, levels = c("D", "D1", "D3",
                                               "D5", "D10", "D20"))
 ### 2.4.1) density --------------
 p1_density<- ggplot(means,aes(x = Treatment, y = Mean_Ct)) +
@@ -180,9 +178,9 @@ p2_density
 Sample_LOD <- data %>%group_by(Treatment, Sample) %>%
   summarise( Sample_LOD = case_when(
       all(is.na(Below_LOD)) ~ NA_character_,
-      all(Below_LOD[!is.na(Below_LOD)] == 1) ~ "Below LOD",
-      TRUE ~ "Above LOD" ),.groups = "drop")
-
+      all(Below_LOD[!is.na(Below_LOD)] == 1) ~ "Above LOD",#changed this to Above LOD from "Below LOD"
+      TRUE ~ "Below LOD" ),.groups = "drop")#this is wrong, should be the other way round based on the excel 
+#switch Below and Above LOD 
 LOD_detection <- Sample_LOD %>%filter(!is.na(Sample_LOD)) %>%
   group_by(Treatment, Sample_LOD) %>%
   summarise(N = n(),.groups = "drop") %>%
@@ -380,7 +378,7 @@ ggplot(model_data,
 
 data2_raw <- read_excel("eDNA data/City Invaders Lab Detection Dataset.xlsx", sheet = "eDNA screening_Time Series Exp")
 data2_raw
-
+names(data2_raw)
 ##3.2) clean up -----------------
 ##Replace those with 0 values (no ct) with NA- To not skew the plot
 
@@ -391,7 +389,7 @@ data2 <- data2_raw %>%
 ## Outlier removal
 
 outlier2 <- data2 %>%
-  group_by(Treatment, Sample) %>%
+  group_by(Treatment, Sample, Emergence) %>%
   mutate(
     Q1 = quantile(Ct, 0.25, na.rm = TRUE),
     Q3 = quantile(Ct, 0.75, na.rm = TRUE),
@@ -417,7 +415,7 @@ data2_clean<- outlier2 %>%
 ## Calculating the means of the samples before plotting
 
 means2 <- data2_clean %>%
-  group_by(Treatment, Sample) %>%
+  group_by(Treatment, Sample, Emergence, Treatment_hours) %>%
   summarise(
     Mean_Ct = if (all(is.na(Ct))) NA_real_ else mean(Ct, na.rm = TRUE),
     Detections = sum(!is.na(Ct)),
@@ -434,7 +432,7 @@ means2$Treatment <- factor(means2$Treatment,
                                              "D10.d10", "D10+12h", "D10+24h","D10+48h","D10+72h",
                                              "D10+96h"))
 
-p1_time<- ggplot(means2,aes(x = Treatment, y = Mean_Ct)) +
+p1_time<- ggplot(means2,aes(x = as.factor(Treatment_hours), y = Mean_Ct)) +
   
   geom_boxplot(outlier.shape = NA, size = 0.8) +
   geom_hline( yintercept = 35.95,linetype = "dashed",colour = "black",
@@ -453,9 +451,9 @@ linewidth = 0.7) +
     name = "Detections"
   ) +
   
-  labs(x = "Time",
+  labs(x = "Time (hours)",
     y = "Ct-value",title = "Time series Experiment") +
-  
+  facet_wrap(~factor(Emergence, levels = rev(levels(factor(Emergence)))), ncol = 2)+
   theme_bw() +
   
   theme(
@@ -471,7 +469,7 @@ p1_time
 
 ### 3.3.2.) Percent detections----------------------
 Sample_detection2 <- data2_clean %>%
-  group_by(Treatment, Sample) %>%
+  group_by(Treatment, Sample, Emergence) %>%
   summarise(
     Sample_detection = if_else(
       any(Detection == 1, na.rm = TRUE),
@@ -482,7 +480,7 @@ Sample_detection2 <- data2_clean %>%
   )
 
 Treatment_detection2 <- Sample_detection2 %>%
-  group_by(Treatment, Sample_detection) %>%
+  group_by(Treatment, Sample_detection, Emergence) %>%
   summarise(
     N = n(),
     .groups = "drop"
@@ -517,6 +515,7 @@ p2_time
 
 
 ### 3.3.3)  values below LOD--------------
+#CAUTION: THE CALCUATION OF BELOW / ABOVE LOD WAS DONE DIFFERENTLY FOR BOTH EXPERIMENTS
 Sample_LOD2 <- data2_clean %>%
   group_by(Treatment, Sample) %>%
   summarise(
@@ -594,19 +593,39 @@ dev.off()
 
 ##3.4) corrected data-----------------
 ###3.4.1) volume corrected time series plot-------------------
+names(data2)
+
+#correct by dry wght.lv
+# and correct also by number of larvae 
+
+str(data2)
+outlier2$dry.wght.lv<- as.numeric(outlier2$dry.wght.lv)
+outlier2$dry.wght.flt<- as.numeric(outlier2$dry.wght.flt)
+outlier2$larvae_mg<- (outlier2$dry.wght.lv - outlier2$dry.wght.flt)#calculate the dry weight of the larvae
+
+names(outlier2)
 
 Data_no_outliers2 <- outlier2 %>%
-  filter(!is.na(Ct), Potential_outlier == FALSE, `Filtered volume` > 0) %>% # <-- Prevents Inf!
-  mutate(Ct_per_mL = Ct / `Filtered volume`)
+  filter(!is.na(Ct), !is.na(larvae_mg),!is.na(Potential_outlier),
+         Potential_outlier == FALSE,!is.na(`Filtered volume`), `Filtered volume` > 0
+  ) %>%mutate(Ct_per_ml = Ct/`Filtered volume`,
+    Ct_per_mL_mg = Ct /( `Filtered volume` *larvae_mg), 
+    Copy_number = 10^((Ct - intercept) / slope), #just some playing around 
+    Copies_per_larvae = Copy_number/ nbr.live.lv)#do not use Ct but copy numbers 
 
+names(Data_no_outliers2)
+Data_no_outliers2 <- Data_no_outliers2 %>%
+  filter(Ct < `LOD (5 copies/μl)`)
 
 Sample_means2 <- Data_no_outliers2 %>%
-  group_by(Treatment, Sample) %>%
-  summarise(
-    Mean_Ct_mL = mean(Ct_per_mL, na.rm = TRUE),
-    Detections = sum(!is.na(Ct_per_mL)),
-    .groups = "drop"
-  )
+  group_by(Treatment, Sample, nbr.live.lv, larvae_mg, `Filtered volume`, nbr.lv, Treatment_hours, Emergence) %>%
+  summarise(Mean_Ct_ml = mean(Ct_per_ml), 
+    Mean_Ct = mean(Ct, na.rm = TRUE),
+    Mean_Ct_mL_mg = mean(Ct_per_mL_mg, na.rm = TRUE),
+    Detections = sum(!is.na(Ct_per_mL_mg)),
+    Copy_number= mean(Copy_number, na.rm=T),
+    Copies_per_larvae = log(mean(Copies_per_larvae, na.rm = TRUE)),
+    .groups = "drop")
 
 Sample_means2$Treatment <- factor(
   Sample_means2$Treatment,
@@ -616,7 +635,7 @@ Sample_means2$Treatment <- factor(
 
 ### 3.4.2) plot ---------------
 p4_time <- ggplot(Sample_means2,
-                   aes(x = Treatment, y = Mean_Ct_mL)) +
+                   aes(x = as.factor(Treatment_hours), y = Mean_Ct_ml)) +
   
 geom_boxplot(outlier.shape = NA,size = 0.8) +
   
@@ -636,87 +655,25 @@ geom_boxplot(outlier.shape = NA,size = 0.8) +
   ) +
   scale_colour_manual( values = c("1" = "#38BDF8", "2" = "#2563EB","3" = "#172554"),
                        name = "Detections")+
+  facet_wrap(~factor(Emergence, levels = rev(levels(factor(Emergence)))), ncol = 2)+
   theme_bw()+
   theme(axis.text.x = element_text( angle = 45,hjust = 1)) 
 
 p4_time
 
-##3.5) corrected data-----------------
-###3.5.1)volume corrected plot--------------
-head(data2)
-
-Data_no_outliers2 <- outlier2 %>%
-  filter(!is.na(Ct), Potential_outlier == FALSE, `Filtered volume` > 0) %>% 
-  mutate(Ct_per_mL = Ct / `Filtered volume`)
 
 
-Sample_means2 <- Data_no_outliers2 %>%
-  group_by(Treatment, Sample) %>%
-  summarise(
-    Mean_Ct_mL = mean(Ct_per_mL, na.rm = TRUE),
-    Detections = sum(!is.na(Ct_per_mL)),
-    .groups = "drop"
-  )
+### 3.5.2) Copy number-------------
 
-Sample_means2$Treatment <-  factor(means2$Treatment,
-                             levels = c("D10.d2", "D10.d4", "D10.d6", "D10.d8",
-                          "D10.d10", "D10+12h", "D10+24h","D10+48h","D10+72h",
-                                  "D10+96h"))
-
-p5_time <- ggplot(Sample_means2,aes(x = Treatment, y = Mean_Ct_mL)) +
-  geom_boxplot( outlier.shape = NA, size = 0.8) +
-  
-  geom_jitter(aes(colour = factor(Detections)),
-              size = 2.0,alpha = 0.8,width = 0.08,height = 0) +
-  
-  labs( x = "Time", y = "Mean Ct/mL",colour = "Detections",
-        title = "Density Volume corrected") +
-  scale_colour_manual( values = c("1" = "#38BDF8", "2" = "#2563EB","3" = "#172554"),
-                       name = "Detections")+
-  theme_bw()+
-  theme(
-    axis.text.x = element_text(
-      hjust = 1)) 
-
-p5_time
-
-
-### 3.5.2) dry weight corrected-------------
-names(data2)
-
-#correct by dry wght.lv
-
-str(data2)
-outlier2$dry.wght.lv<- as.numeric(outlier2$dry.wght.lv)
-outlier2$dry.wght.flt<- as.numeric(outlier2$dry.wght.flt)
-outlier2$larvae_mg<- (outlier2$dry.wght.lv - outlier2$dry.wght.flt)#calculate the dry weight of the larvae
-
-
-Data_no_outliers2 <- outlier2 %>%
-  filter(!is.na(Ct), !is.na(larvae_mg),!is.na(Potential_outlier),
-         Potential_outlier == FALSE,!is.na(`Filtered volume`), `Filtered volume` > 0
-  ) %>%mutate(
-    Ct_per_mL_mg = Ct /( `Filtered volume` *larvae_mg))
-
-names(Data_no_outliers2)
-
-Sample_means2 <- Data_no_outliers2 %>%
-  group_by(Treatment, Sample, larvae_mg,nbr.lv, Treatment_numeric, nbr.live.lv, `Filtered volume` ) %>%
-  summarise(
-    Mean_Ct = mean(Ct), 
-    Mean_Ct_mL_mg = mean(Ct_per_mL_mg, na.rm = TRUE),
-    Detections = sum(!is.na(Ct_per_mL_mg)),
-    .groups = "drop"
-  )
 
 #the blanks get extremely high values, because the difference in filter weight is so minor
-p6_time <- ggplot(Sample_means2,aes(x = Treatment, y = Mean_Ct_mL_mg)) +
+p6_time <- ggplot(Sample_means2,aes(x = as.factor(Treatment_hours), y = log(Copy_number))) +
   geom_boxplot( outlier.shape = NA, size = 0.8) +
   
   geom_jitter(aes(colour = factor(Detections)),
               size = 2.0,alpha = 0.8,width = 0.08,height = 0) +
-  
-  labs( x = "Time", y = "Mean Ct/mL/mg",colour = "Detections",
+  facet_wrap(~factor(Emergence, levels = rev(levels(factor(Emergence)))), ncol = 2)+
+  labs( x = "Time", y = "log(Copies per larvae)",colour = "Detections",
         title = "Density Volume corrected") +
   scale_colour_manual( values = c("1" = "#38BDF8", "2" = "#2563EB","3" = "#172554"),
                        name = "Detections")+
@@ -725,6 +682,9 @@ p6_time <- ggplot(Sample_means2,aes(x = Treatment, y = Mean_Ct_mL_mg)) +
     axis.text.x = element_text(
       hjust = 1)) 
 p6_time
+
+#this probably still needs more corrections
+
 
 #this is cool - the fresher the lower the Ct 
 #which means, DNA wird schnell zersetzt 
@@ -744,7 +704,7 @@ names(Sample_means2)
 
 
 model_data2 <- Sample_means2 %>%
-  drop_na(Copy_number, nbr.live.lv, larvae_mg, `Filtered volume`, nbr.lv, Treatment_numeric)
+  drop_na(Copy_number, nbr.live.lv, larvae_mg, `Filtered volume`, nbr.lv, Treatment_hours)
 
 model_data2<- model_data2[model_data2$Sample != "CLE 072", ]
 
@@ -765,7 +725,7 @@ M4.2 <- lm(Copy_number ~ nbr.live.lv + larvae_mg + `Filtered volume`,
 M5.2 <- lm(Copy_number ~ nbr.live.lv + `Filtered volume`,
          data = model_data2)
 
-M6.2 <- lm(Copy_number~Treatment_numeric , data= model_data2)
+M6.2 <- lm(Copy_number~Treatment_hours , data= model_data2)
 
 M7.2 <- lm(Copy_number~dead.lv, data=model_data2)
 # Compare models
@@ -812,34 +772,6 @@ ggplot(model_data2,
   geom_smooth(method = "lm",colour = "#172554",fill = "#93C5FD", se = TRUE) +
   labs(x = "Biomass",y = "Copy number" ) +
   theme_classic()
-
-
-# 3.7) PCA ------------------
-#does this even make sense? 
-#what else could be done ?
-#just the summary of the single models? 
-str(Sample_means2)
-
-#just get the numeric columns 
-pca_data<- Sample_means2[c(3: 7)]
-
-pca <- PCA(
-  pca_data,
-  scale.unit = TRUE,
-  graph = FALSE
-)
-
-
-pca_scores <- as.data.frame(pca$ind$coord) %>%
-  mutate(
-    Treatment = pca_data$Treatment_numeric,
-    Sample = Sample_means2$Sample[complete.cases(
-      Sample_means2[, c(
-        "Copy_number", "nbr.live.lv", "nbr.lv",
-        "larvae_mg", "Filtered volume", "Treatment_numeric"
-      )]
-    )]
-  )
 
 
 #4) Full model output ---------------
