@@ -7,6 +7,8 @@
 #first draft by Mourine Yegon
 
 
+#WORK IN PROGRESS :) 
+
 #0) setup -------------
 ##0.1)load packages ------------
 library(readxl)
@@ -63,6 +65,8 @@ slope <- coef(standard_curve)[2]
 intercept <- coef(standard_curve)[1]
 
 #2) density ------------------
+#now let's start with the real dataset 
+#split up into two parts, density data first, then the time series experiment - at the end, try to create a combinde output 
 ##2.1) import data------------------
 data_raw <- read_excel("eDNA data/City Invaders Lab Detection Dataset.xlsx", sheet = "eDNA screening_Density Exp")
 data_raw
@@ -663,7 +667,7 @@ p4_time
 
 
 
-### 3.5.2) Copy number-------------
+### 3.4.3) Copy number-------------
 
 
 #the blanks get extremely high values, because the difference in filter weight is so minor
