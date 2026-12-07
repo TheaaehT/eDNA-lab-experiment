@@ -10,6 +10,7 @@
 #Work in progress :))
 
 
+
 #0) setup -------------
 ##0.1)load packages ------------
 library(readxl)
@@ -23,7 +24,7 @@ library(FactoMineR)
 library(factoextra)
 
 ## 0.2) set working directory ----------------
-setwd("C:/Users/Thea/ucloud/eDNA experiment/R eDNA")
+setwd("C:/Users/Thea/ucloud/eDNA experiment/R eDNA")#change accordingly if needed 
 getwd()
 
 
